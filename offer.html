@@ -1,0 +1,19 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Appointment offer</title>
+<style>body{margin:0;font:17px/1.4 system-ui,sans-serif;background:#f4f7f6;color:#12302b;display:flex;justify-content:center;padding:30px 16px}
+.c{background:#fff;border:1px solid #dbe6e3;border-radius:16px;padding:26px;max-width:380px;width:100%;text-align:center}
+h1{font-size:22px;margin:0 0 6px}.big{font-size:26px;font-weight:700;margin:14px 0;color:#0f9d7a}
+button{font:inherit;font-weight:700;width:100%;padding:14px;border:0;border-radius:10px;background:#0f9d7a;color:#fff;cursor:pointer}
+.bad{color:#d9534f}</style></head><body><div class="c" id="c">Loading…</div>
+<script>
+const tok=location.pathname.split('/').pop();
+async function init(){
+ const r=await fetch('/api/offer/'+tok);const c=document.getElementById('c');
+ if(!r.ok){c.innerHTML='<h1 class="bad">Offer not found</h1>';return}
+ const o=await r.json();
+ if(!o.available){c.innerHTML=`<h1>Sorry ${o.name.split(' ')[0]}</h1><p>This slot was just taken by someone else. You stay on the waitlist.</p>`;return}
+ c.innerHTML=`<h1>Hi ${o.name.split(' ')[0]}, a slot opened up</h1><div class="big">${o.starts}</div><p>with ${o.provider}</p><button id="b">Confirm this appointment</button>`;
+ document.getElementById('b').onclick=async()=>{const x=await (await fetch(`/api/offer/${tok}/confirm`,{method:'POST'})).json();
+  c.innerHTML=x.confirmed?`<h1>You're booked ✅</h1><div class="big">${o.starts}</div><p>with ${o.provider}</p>`:'<h1>Sorry, just taken</h1><p>Someone confirmed a moment earlier. You stay on the waitlist.</p>'}}
+init();
+</script></body></html>

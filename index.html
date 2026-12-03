@@ -1,0 +1,43 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SlotRescue</title>
+<style>
+:root{--bg:#f4f7f6;--card:#fff;--ink:#12302b;--mut:#5d7a74;--g:#0f9d7a;--r:#d9534f;--line:#dbe6e3}
+*{box-sizing:border-box}body{margin:0;font:15px/1.4 system-ui,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+header{padding:18px 24px;background:var(--ink);color:#fff;display:flex;justify-content:space-between;align-items:center}
+header b{font-size:20px}header span{color:#9fd8c8;font-size:13px}
+main{max-width:980px;margin:0 auto;padding:20px;display:grid;grid-template-columns:1.3fr 1fr;gap:18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+h2{margin:0 0 10px;font-size:15px;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)}
+.stats{grid-column:1/-1;display:flex;gap:18px}.stat{flex:1;text-align:center}.stat b{display:block;font-size:34px;color:var(--g)}
+.row{display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)}
+.row:last-child{border:0}.tag{font-size:12px;padding:2px 9px;border-radius:99px;font-weight:600}
+.booked{background:#e6f0ff;color:#2a5db0}.open{background:#fdecea;color:var(--r)}.filled{background:#dff5ee;color:var(--g)}
+button{font:inherit;border:0;border-radius:8px;padding:6px 12px;cursor:pointer;background:var(--r);color:#fff;font-weight:600}
+button.g{background:var(--g)}input{font:inherit;padding:7px;border:1px solid var(--line);border-radius:8px;width:100%;margin-bottom:6px}
+.msg{font-size:13px;background:#f1f8f6;border-left:3px solid var(--g);padding:7px 9px;margin-bottom:7px;border-radius:4px}
+.msg small{color:var(--mut);display:block}.note{font-size:12px;color:var(--mut);margin-top:8px}
+</style></head><body>
+<header><b>SlotRescue</b><span>Cancelled slot → waitlist → refilled. Sample data only.</span></header>
+<main>
+<div class="card stats"><div class="stat"><b id="sc">0</b>cancellations</div><div class="stat"><b id="sf">0</b>refilled</div><div class="stat"><b id="st">–</b>last fill time</div></div>
+<div class="card"><h2>Today's schedule</h2><div id="slots"></div></div>
+<div class="card"><h2>Waitlist</h2><div id="wl"></div>
+<form id="f" style="margin-top:10px"><input id="n" placeholder="Patient name"><input id="p" placeholder="Phone"><button class="g">Add to waitlist</button></form></div>
+<div class="card" style="grid-column:1/-1"><h2>Outbox (simulated SMS, nothing is really sent)</h2><div id="out"></div></div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+async function load(){
+ const s=await (await fetch('/api/state')).json();
+ $('sc').textContent=s.cancelled;$('sf').textContent=s.filled;
+ const fs=s.slots.filter(x=>x.fill_seconds!=null).pop();$('st').textContent=fs?fs.fill_seconds+'s':'–';
+ $('slots').innerHTML=s.slots.map(x=>`<div class="row"><div><b>${x.starts}</b> · ${x.provider}<br><span style="color:var(--mut)">${x.status=='open'?'Open: finding a patient…':x.patient}</span></div>
+  <div><span class="tag ${x.status}">${x.status}</span> ${x.status=='booked'?`<button onclick="cx(${x.id})">Cancel</button>`:''}${x.status=='open'?`<button class="g" onclick="nw(${x.id})">Next wave</button>`:''}</div></div>`).join('');
+ $('wl').innerHTML=s.waitlist.map(w=>`<div class="row"><span>${w.name} <span style="color:var(--mut)">${w.phone}</span></span>${w.active?'':'<span class="tag filled">booked</span>'}</div>`).join('')||'<i>empty</i>';
+ $('out').innerHTML=s.outbox.map(m=>`<div class="msg"><small>${m.sent_at} → ${m.to_name} ${m.phone}</small>${m.body}</div>`).join('')||'<i>no messages yet</i>';
+}
+async function cx(i){await fetch(`/api/slots/${i}/cancel`,{method:'POST'});load()}
+async function nw(i){await fetch(`/api/slots/${i}/next-wave`,{method:'POST'});load()}
+$('f').onsubmit=async e=>{e.preventDefault();await fetch('/api/waitlist',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:$('n').value,phone:$('p').value})});$('n').value=$('p').value='';load()};
+load();setInterval(load,1000);
+</script></body></html>
